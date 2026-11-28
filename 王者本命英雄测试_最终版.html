@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>测测你的王者本命英雄</title>
+<style>
+  :root{
+    --bg1:#e8f1ff;
+    --bg2:#f3ecff;
+    --bg3:#fef3ff;
+    --ink:#2b2f45;
+    --sub:#6b7280;
+    --primary:#6366f1;
+    --primary-2:#8b5cf6;
+    --accent:#ec4899;
+    --card:rgba(255,255,255,.78);
+    --line:rgba(99,102,241,.18);
+    --radius:22px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    color:var(--ink);
+    background:linear-gradient(160deg,var(--bg1) 0%,var(--bg2) 52%,var(--bg3) 100%);
+    min-height:100vh;overflow-x:hidden;
+  }
+  .title-font{font-family:"Arial Black","PingFang SC","Microsoft YaHei",sans-serif;font-weight:800;letter-spacing:.04em;}
+
+  /* 柔和漂浮光斑 / 云朵 */
+  #blobField{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+  .blob{position:absolute;border-radius:50%;filter:blur(30px);opacity:.5;animation:drift var(--dur,9s) ease-in-out infinite;animation-delay:var(--delay,0s);}
+  @keyframes drift{
+    0%,100%{transform:translateY(0) translateX(0) scale(1);}
+    50%{transform:translateY(-24px) translateX(14px) scale(1.08);}
+  }
+  .cloud{position:absolute;background:rgba(255,255,255,.7);border-radius:999px;filter:blur(6px);animation:cloudMove var(--dur,16s) linear infinite;}
+  @keyframes cloudMove{from{transform:translateX(-30%);}to{transform:translateX(110%);}}
+
+  .wrap{position:relative;z-index:1;max-width:480px;margin:0 auto;min-height:100vh;padding:30px 22px 48px;display:flex;flex-direction:column;}
+  .screen{display:none;animation:fadeUp .5s ease both;}
+  .screen.active{display:block;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(20px) scale(.985);}to{opacity:1;transform:translateY(0) scale(1);}}
+
+  /* ---------- 开始页 ---------- */
+  .start{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:70vh;}
+  .kicker{letter-spacing:.35em;font-size:12px;color:var(--primary);text-transform:uppercase;margin-bottom:26px;font-weight:700;}
+  .start h1{
+    font-size:32px;line-height:1.45;font-weight:800;letter-spacing:.04em;
+    background:linear-gradient(120deg,var(--primary),var(--primary-2) 55%,var(--accent));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    margin-bottom:18px;
+  }
+  .start .sub{color:var(--sub);font-size:15px;line-height:1.9;max-width:340px;margin-bottom:40px;}
+  .divider{display:flex;align-items:center;gap:12px;margin:0 0 34px;}
+  .divider .line{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent);}
+  .divider .dot{width:6px;height:6px;border-radius:50%;background:var(--primary);box-shadow:0 0 10px var(--primary);}
+
+  .btn{
+    display:block;width:100%;cursor:pointer;border:none;letter-spacing:.22em;
+    font-size:15px;font-weight:700;padding:17px 20px;border-radius:16px;
+    background:linear-gradient(120deg,var(--primary),var(--primary-2));
+    color:#fff;box-shadow:0 12px 26px rgba(99,102,241,.32);
+    transition:all .3s ease;position:relative;overflow:hidden;
+  }
+  .btn::after{content:"";position:absolute;top:0;left:-80%;width:50%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);
+    transform:skewX(-20deg);transition:left .5s ease;}
+  .btn:active{transform:scale(.97);}
+  .btn:active::after{left:130%;}
+  .btn.ghost{background:#fff;color:var(--primary);border:1.5px solid var(--line);box-shadow:0 8px 20px rgba(99,102,241,.12);}
+  .disclaimer{margin-top:28px;font-size:12px;color:var(--sub);line-height:1.8;letter-spacing:.03em;
+    border-top:1px solid var(--line);padding-top:18px;}
+
+  /* ---------- 测试页 ---------- */
+  .quiz-top{display:flex;align-items:center;gap:14px;margin-bottom:20px;}
+  .back-btn{
+    flex:none;width:38px;height:38px;border-radius:12px;cursor:pointer;
+    background:#fff;border:1.5px solid var(--line);color:var(--sub);
+    font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;
+    transition:all .25s ease;font-family:Georgia,serif;box-shadow:0 4px 12px rgba(99,102,241,.1);
+  }
+  .back-btn:active{transform:scale(.93);}
+  .back-btn:disabled{opacity:.3;pointer-events:none;}
+  .progress-track{flex:1;height:8px;background:rgba(255,255,255,.7);border-radius:999px;overflow:hidden;box-shadow:inset 0 1px 3px rgba(99,102,241,.12);}
+  .progress-fill{height:100%;width:0;border-radius:999px;
+    background:linear-gradient(90deg,var(--primary),var(--primary-2),var(--accent));
+    box-shadow:0 0 10px rgba(139,92,246,.5);transition:width .4s ease;}
+  .progress-num{flex:none;font-size:12px;color:var(--sub);letter-spacing:.1em;font-variant-numeric:tabular-nums;}
+
+  .q-card{
+    background:var(--card);border:1px solid rgba(255,255,255,.7);border-radius:var(--radius);
+    padding:28px 22px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    box-shadow:0 20px 44px rgba(99,102,241,.14);
+  }
+  .q-index{font-size:12px;letter-spacing:.3em;color:var(--primary);margin-bottom:14px;text-transform:uppercase;font-weight:700;}
+  .q-title{font-size:20px;line-height:1.7;font-weight:700;letter-spacing:.02em;margin-bottom:26px;}
+  .options{display:flex;flex-direction:column;gap:13px;}
+  .opt{
+    display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;
+    background:#fff;border:1.5px solid var(--line);border-radius:18px;
+    padding:16px 15px;color:var(--ink);font-size:15px;line-height:1.6;
+    transition:all .22s ease;box-shadow:0 4px 12px rgba(99,102,241,.08);
+  }
+  .opt:active{transform:scale(.98);}
+  .opt .tag{
+    flex:none;width:30px;height:30px;border-radius:10px;border:1.5px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;
+    font-size:13px;color:var(--primary);font-weight:700;
+  }
+  .opt.selected{border-color:var(--primary);background:linear-gradient(120deg,#eef2ff,#f5f0ff);}
+  .opt.selected .tag{background:var(--primary);color:#fff;border-color:var(--primary);}
+  .opt.selected::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.3),transparent);
+    transform:skewX(-20deg);animation:optFlow .6s ease;}
+  .opt{position:relative;overflow:hidden;}
+  @keyframes optFlow{to{left:130%;}}
+
+  /* ---------- 结果页 ---------- */
+  .result-head{text-align:center;padding:10px 0 8px;}
+  .hero-stage{position:relative;width:240px;height:230px;margin:10px auto 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .hero-halo{position:absolute;width:200px;height:200px;border-radius:50%;
+    background:radial-gradient(circle,var(--hero-glow) 0%,transparent 65%);
+    filter:blur(18px);opacity:.6;animation:haloPulse 4s ease-in-out infinite;}
+  @keyframes haloPulse{0%,100%{opacity:.35;transform:scale(.92);}50%{opacity:.7;transform:scale(1.06);}}
+
+  /* 真实头像容器 */
+  .hero-avatar-box{
+    position:relative;width:130px;height:130px;border-radius:30px;
+    background:#fff;border:3px solid var(--hero-glow);
+    box-shadow:0 12px 28px var(--hero-glow);
+    z-index:2;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  }
+  .hero-avatar-box img{width:100%;height:100%;object-fit:cover;}
+
+  .hero-name{font-size:32px;font-weight:800;letter-spacing:.08em;margin:16px 0 6px;color:var(--hero-glow);}
+  .hero-role{font-size:13px;letter-spacing:.3em;color:var(--sub);text-transform:uppercase;margin-bottom:14px;}
+  .role-tag{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.12em;
+    color:var(--primary);border:1px solid var(--line);background:#fff;padding:6px 14px;border-radius:999px;}
+
+  .sec-card{
+    background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.7);border-radius:var(--radius);
+    padding:22px 20px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    margin-top:16px;position:relative;overflow:hidden;
+    box-shadow:0 16px 36px rgba(99,102,241,.13);
+  }
+  .sec-card::before{content:"";position:absolute;inset:0;border-radius:inherit;
+    background:linear-gradient(120deg,rgba(255,255,255,.5),transparent 40%);pointer-events:none;}
+  .sec-card h3{font-size:12px;letter-spacing:.3em;color:var(--primary);text-transform:uppercase;margin-bottom:12px;font-weight:700;}
+  .sec-card p{font-size:15px;line-height:1.9;color:#3f4559;}
+  .quote{font-family:Georgia,"Songti SC",serif;font-size:17px;line-height:1.9;color:var(--primary-2);letter-spacing:.03em;}
+  .partner-line{font-size:15px;color:#3f4559;}
+  .partner-line span{color:var(--primary);font-weight:700;}
+
+  .hidden{margin-top:16px;border:1.5px dashed var(--line);background:rgba(255,255,255,.6);}
+  .hidden .h-title{font-size:11px;letter-spacing:.25em;color:var(--sub);text-transform:uppercase;margin-bottom:8px;}
+  .hidden .h-name{font-size:15px;color:var(--ink);}
+  .hidden .h-name span{font-size:12px;letter-spacing:.2em;color:var(--sub);margin-left:6px;}
+  .hidden .h-desc{font-size:12.5px;color:var(--sub);margin-top:4px;line-height:1.7;}
+
+  .result .btn{margin-top:28px;}
+  .result-note{margin-top:22px;text-align:center;font-size:12px;color:var(--sub);line-height:1.8;}
+</style>
+</head>
+<body>
+  <div id="blobField"></div>
+
+  <div class="wrap">
+
+    <!-- 开始页 -->
+    <section id="startScreen" class="screen active">
+      <div class="start">
+        <div class="kicker title-font">Honor of Kings Test</div>
+        <h1>测测你的<br>王者本命英雄</h1>
+        <div class="divider"><span class="line"></span><span class="dot"></span><span class="line"></span></div>
+        <p class="sub">二十道轻松小题，从你的操作习惯、心态和团队倾向里，算出最契合你的那位峡谷英雄。</p>
+        <button class="btn" onclick="startQuiz()">开始匹配</button>
+      </div>
+      <div class="disclaimer">本测试仅供娱乐，结果不具备科学依据。</div>
+    </section>
+
+    <!-- 测试页 -->
+    <section id="quizScreen" class="screen">
+      <div class="quiz-top">
+        <button class="back-btn" id="backBtn" onclick="goBack()" disabled aria-label="返回上一题">‹</button>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-num" id="progressNum">1 / 20</div>
+      </div>
+      <div class="q-card" id="qCard"></div>
+    </section>
+
+    <!-- 结果页 -->
+    <section id="resultScreen" class="screen result">
+      <div class="result-head">
+        <div class="hero-stage" id="heroStage">
+          <div class="hero-halo" id="heroHalo"></div>
+
+          <!-- 真实头像区域 -->
+          <div class="hero-avatar-box">
+            <img id="heroAvatar" src="" alt="英雄头像">
+          </div>
+        </div>
+        <div class="hero-name title-font" id="rName"></div>
+        <div class="hero-role" id="rRole"></div>
+        <div class="role-tag" id="rTag"></div>
+      </div>
+
+      <div class="sec-card">
+        <h3>性格解析</h3>
+        <p id="rDesc"></p>
+      </div>
+
+      <div class="sec-card">
+        <h3>你的王者语录</h3>
+        <p class="quote" id="rQuote"></p>
+      </div>
+
+      <div class="sec-card">
+        <h3>最契合的搭档英雄</h3>
+        <p class="partner-line">与 <span id="rPartner"></span> 并肩作战，胜率翻倍。</p>
+      </div>
+
+      <div class="sec-card hidden">
+        <div class="h-title">你的隐藏人格</div>
+        <div class="h-name" id="hName"></div>
+        <div class="h-desc" id="hDesc"></div>
+      </div>
+
+      <button class="btn ghost" onclick="restart()">重新匹配</button>
+      <div class="result-note">本测试仅供娱乐，结果不具备科学依据。</div>
+    </section>
+
+  </div>
+
+<script>
+/* ============ 六维属性 ============ */
+const ATTR = ["output","survive","skill","team","reason","freedom"];
+
+/* ============ 30 位英雄数据 ============ */
+const HEROES = [
+  {name:"李白", role:"刺客", tag:"潇洒", avatar:"https://aka.doubaocdn.com/s/G42T2wu9AN", vec:[30,10,30,5,10,25], desc:"不羁放纵，追求极致操作与浪漫。", quote:"十步杀一人，千里不留行。", partner:"瑶"},
+  {name:"韩信", role:"刺客", tag:"跳脱", avatar:"https://aka.doubaocdn.com/s/RqfeYiUJCf", vec:[25,10,30,5,5,35], desc:"极限拉扯，浪迹野区的节奏大师。", quote:"国士无双，韩信念念不忘。", partner:"大乔"},
+  {name:"赵云", role:"战士", tag:"均衡", avatar:"https://aka.doubaocdn.com/s/tphnOUaV7R", vec:[20,20,15,20,20,5], desc:"七进七出，稳重可靠，交给你的任务从不会掉链子。", quote:"吾乃常山赵子龙。", partner:"张飞"},
+  {name:"诸葛亮", role:"法师", tag:"掌控", avatar:"https://aka.doubaocdn.com/s/xO4rh7vKJB", vec:[25,10,15,15,30,5], desc:"算无遗策，总比别人多想到三步，控场型大脑。", quote:"运筹帷幄，决胜千里。", partner:"蔡文姬"},
+  {name:"貂蝉", role:"法师", tag:"华丽", avatar:"https://aka.doubaocdn.com/s/WfJBVFssqj", vec:[25,10,30,10,10,15], desc:"绝美舞者，在刀尖上跳舞，越乱局越亮眼。", quote:"花有再开日，人有重逢时。", partner:"赵云"},
+  {name:"王昭君", role:"法师", tag:"冰冷", avatar:"https://aka.doubaocdn.com/s/c0im2qd99K", vec:[25,10,15,25,20,5], desc:"绝对零度，情绪稳定，冷静理智得让人安心。", quote:"北风卷地，寒霜落尽。", partner:"诸葛亮"},
+  {name:"安琪拉", role:"法师", tag:"反差", avatar:"https://aka.doubaocdn.com/s/DuhHKGiwUU", vec:[35,5,10,10,10,10], desc:"看似可爱软萌，实则爆发毁天灭地，别被外表骗了。", quote:"魔法，为我而存在。", partner:"妲己"},
+  {name:"妲己", role:"法师", tag:"服从", avatar:"https://aka.doubaocdn.com/s/B3MneF7IJj", vec:[35,5,5,15,10,5], desc:"致命诱惑，纯粹直接，认准目标就一击必杀。", quote:"主人，妲己一直都在。", partner:"安琪拉"},
+  {name:"孙悟空", role:"刺客", tag:"暴躁", avatar:"https://aka.doubaocdn.com/s/zhaRKZXp2q", vec:[35,10,15,5,5,15], desc:"三棒带走，不拖泥带水，有仇当场就报。", quote:"俺老孙来也。", partner:"蔡文姬"},
+  {name:"铠", role:"战士", tag:"狂暴", avatar:"https://aka.doubaocdn.com/s/wG5MQZacjs", vec:[30,25,15,10,10,5], desc:"八秒真男人，平时隐忍低调，爆发时谁都拦不住。", quote:"炽热的心，永不熄灭。", partner:"花木兰"},
+  {name:"大乔", role:"辅助", tag:"全局", avatar:"https://aka.doubaocdn.com/s/SuUUJO99ig", vec:[5,10,15,35,30,5], desc:"运筹帷幄，掌控时间与团队节奏，是队伍的主心骨。", quote:"守望着潮汐，也守望着你。", partner:"韩信"},
+  {name:"瑶", role:"辅助", tag:"随性", avatar:"https://aka.doubaocdn.com/s/5b3wtDX5UR", vec:[5,15,10,30,5,35], desc:"随遇而安，不喜欢争抢，总在寻找最强的依靠。", quote:"小鹿乱撞，遇见善良。", partner:"李白"},
+  {name:"蔡文姬", role:"辅助", tag:"治愈", avatar:"https://aka.doubaocdn.com/s/8sQ6Gpzu0X", vec:[5,15,5,40,10,10], desc:"忘忧曲一曲回血，团队的移动泉水，温柔又可靠。", quote:"听见歌声了吗？", partner:"诸葛亮"},
+  {name:"庄周", role:"辅助", tag:"佛系", avatar:"https://aka.doubaocdn.com/s/alE4HrLNnc", vec:[5,25,5,20,10,35], desc:"梦境遨游，与世无争，佛系心态很少被外界打扰。", quote:"蝴蝶是我，我是蝴蝶。", partner:"瑶"},
+  {name:"鲁班七号", role:"射手", tag:"憨憨", avatar:"https://aka.doubaocdn.com/s/5jLAZPFkzU", vec:[35,5,10,15,5,10], desc:"智商二百五，输出却极高，嘴硬心软的小可爱。", quote:"智商二百五，爆炸艺术！", partner:"张飞"},
+  {name:"后羿", role:"射手", tag:"坚毅", avatar:"https://aka.doubaocdn.com/s/3tdPoYJh3I", vec:[35,10,15,15,10,5], desc:"站撸之王，意志坚定，大鸟一出定乾坤。", quote:"光明，由我来守护。", partner:"蔡文姬"},
+  {name:"孙尚香", role:"射手", tag:"傲娇", avatar:"https://aka.doubaocdn.com/s/83uKsBFZf1", vec:[30,10,25,10,10,15], desc:"翻滚突袭，傲娇火爆，嘴上不饶人，手上不含糊。", quote:"本小姐从不留情。", partner:"大乔"},
+  {name:"马可波罗", role:"射手", tag:"浪子", avatar:"https://aka.doubaocdn.com/s/EFJVbYKiFL", vec:[25,15,25,10,15,20], desc:"华丽走位，漫游世界，自由潇洒不受拘束。", quote:"快乐，就是浪迹天涯。", partner:"庄周"},
+  {name:"花木兰", role:"战士", tag:"信仰", avatar:"https://aka.doubaocdn.com/s/trrwL64kDN", vec:[25,20,25,15,15,5], desc:"谁说女子不如男，沉默杀神，信念感拉满。", quote:"谁说女子不如男。", partner:"铠"},
+  {name:"廉颇", role:"坦克", tag:"无畏", avatar:"https://aka.doubaocdn.com/s/PKlbwujSdI", vec:[10,35,10,25,15,5], desc:"一往无前，绝对的开团机器，永远第一个冲上去。", quote:"老廉颇，依旧能打。", partner:"后羿"},
+  {name:"夏侯惇", role:"坦克", tag:"硬汉", avatar:"https://aka.doubaocdn.com/s/Ubc35kcTea", vec:[15,30,10,25,15,5], desc:"完美战士，能抗能打，硬汉外表下很照顾队友。", quote:"独眼之中，只看胜利。", partner:"项羽"},
+  {name:"张飞", role:"坦克", tag:"保护", avatar:"https://aka.doubaocdn.com/s/yCpUqOzYbV", vec:[5,35,5,35,5,5], desc:"一声怒吼，为队友保驾护航，牺牲型人格。", quote:"一声怒吼，万军辟易。", partner:"赵云"},
+  {name:"项羽", role:"坦克", tag:"霸王", avatar:"https://aka.doubaocdn.com/s/2Ao6dqYNfw", vec:[10,35,10,30,5,5], desc:"力拔山兮气盖世，气场强大，自带压迫感。", quote:"力拔山兮气盖世。", partner:"夏侯惇"},
+  {name:"李信", role:"战士", tag:"孤勇", avatar:"https://aka.doubaocdn.com/s/xaxONw72PQ", vec:[25,25,15,10,15,10], desc:"光与暗的交织，独自守塔的孤勇，能扛住孤独。", quote:"光明与黑暗，由我抉择。", partner:"铠"},
+  {name:"东方曜", role:"战士", tag:"中二", avatar:"https://aka.doubaocdn.com/s/Kzbusr8AK0", vec:[20,20,20,15,5,20], desc:"星辰之子，永远热血，永远中二，自信到发光。", quote:"星辰之子，出击！", partner:"镜"},
+  {name:"镜", role:"刺客", tag:"冷酷", avatar:"https://aka.doubaocdn.com/s/Uh7aUty7iv", vec:[30,10,30,10,20,5], desc:"冷酷无情，极致理性的利刃，情绪波动很少。", quote:"镜中之人，只为胜利。", partner:"东方曜"},
+  {name:"司马懿", role:"刺客", tag:"暗影", avatar:"https://aka.doubaocdn.com/s/2gfaVkNmsd", vec:[30,10,25,10,15,10], desc:"死神降临，阴影中的收割者，出手果决不犹豫。", quote:"死神降临，暗影收割。", partner:"妲己"},
+  {name:"公孙离", role:"射手", tag:"灵动", avatar:"https://aka.doubaocdn.com/s/Z7MH7CJkeO", vec:[25,10,30,10,10,20], desc:"纸伞轻舞，难以捉摸，身法灵动让人抓不住。", quote:"纸伞轻舞，落英缤纷。", partner:"大乔"},
+  {name:"上官婉儿", role:"法师", tag:"书法", avatar:"https://aka.doubaocdn.com/s/0mpbKP0VAQ", vec:[30,10,30,10,15,5], desc:"笔走龙蛇，一飞冲天，靠操作和手感说话。", quote:"笔走龙蛇，一飞冲天。", partner:"诸葛亮"},
+  {name:"宫本武藏", role:"战士", tag:"无敌", avatar:"https://aka.doubaocdn.com/s/tpOEUCVuVz", vec:[25,20,25,10,15,5], desc:"无敌的我又迷路了，一剑霜寒十四州，执着又豪迈。", quote:"无敌的我，又迷路了。", partner:"花木兰"}
+];
+
+/* 职业配色光晕 */
+const ROLE_COLOR = {
+  "刺客":"#f87171",
+  "法师":"#60a5fa",
+  "战士":"#fb923c",
+  "射手":"#a78bfa",
+  "辅助":"#34d399",
+  "坦克":"#facc15"
+};
+
+/* ============ 20 道测试题 ============ */
+const QUESTIONS = [
+  {q:"游戏逆风局，你会优先做什么？", options:[
+    {text:"找机会单杀对面核心，强行突破", bonus:{output:2,skill:2}},
+    {text:"默默带线发育，等装备成型", bonus:{reason:2,survive:2}},
+    {text:"保护我方射手，寸步不离", bonus:{team:2,survive:2}},
+    {text:"独自去野区浪，找机会抢龙", bonus:{freedom:2,skill:2}}
+  ]},
+  {q:"团战打响，你习惯站在哪？", options:[
+    {text:"绕后切入，直击对方后排", bonus:{output:2,freedom:2}},
+    {text:"顶在最前面，替队友吃伤害", bonus:{survive:2,team:2}},
+    {text:"站在队友侧后方，持续输出", bonus:{output:2,team:2}},
+    {text:"四处游走，哪里需要补哪里", bonus:{team:2,freedom:2}}
+  ]},
+  {q:"拿到优势后，你最想做的事？", options:[
+    {text:"推塔压视野，把优势转化成胜势", bonus:{reason:2,team:2}},
+    {text:"入侵对面野区，继续扩大经济", bonus:{output:2,freedom:2}},
+    {text:"回城补状态，等下一波团战", bonus:{survive:2,reason:2}},
+    {text:"抓单带线，不跟大部队节奏", bonus:{skill:2,freedom:2}}
+  ]},
+  {q:"队友失误送了人头，你第一反应？", options:[
+    {text:"不责怪，先看能不能打回来", bonus:{team:2,reason:2}},
+    {text:"复盘问题，指挥下一波怎么打", bonus:{reason:2,skill:2}},
+    {text:"自己发育，争取 carry 全局", bonus:{output:2,survive:2}},
+    {text:"无所谓，节奏在自己手里", bonus:{freedom:2,reason:2}}
+  ]},
+  {q:"你更享受哪种对局感觉？", options:[
+    {text:"丝血反杀的极限操作快感", bonus:{skill:2,output:2}},
+    {text:"稳扎稳打、零死亡的稳健", bonus:{survive:2,reason:2}},
+    {text:"跟着团队一起推平高地的配合", bonus:{team:2,output:2}},
+    {text:"全场游走、不受拘束的自由感", bonus:{freedom:2,skill:2}}
+  ]},
+  {q:"面对一个很难缠的对手，你会？", options:[
+    {text:"反复研究他的套路，找到克制方法", bonus:{reason:2,skill:2}},
+    {text:"正面硬刚，用操作碾压他", bonus:{output:2,skill:2}},
+    {text:"呼叫队友一起抓他打", bonus:{team:2,reason:2}},
+    {text:"换条路发育，不跟他纠缠", bonus:{freedom:2,survive:2}}
+  ]},
+  {q:"你的出装思路通常是？", options:[
+    {text:"全输出装，追求瞬间爆发", bonus:{output:2,freedom:2}},
+    {text:"半肉出装，能抗能打", bonus:{survive:2,output:2}},
+    {text:"团队功能装，给队友让资源", bonus:{team:2,survive:2}},
+    {text:"灵活调整，看局面随机应变", bonus:{reason:2,skill:2}}
+  ]},
+  {q:"被多人追击时，你的选择？", options:[
+    {text:"找视野死角反蹲，等待反打", bonus:{skill:2,reason:2}},
+    {text:"拼命往队友方向跑", bonus:{survive:2,team:2}},
+    {text:"绕地形拉扯，拖到支援赶来", bonus:{skill:2,survive:2}},
+    {text:"直接反打，能换一个是一个", bonus:{output:2,freedom:2}}
+  ]},
+  {q:"你在队伍里通常是什么角色？", options:[
+    {text:"负责收割残局的核心输出", bonus:{output:2,skill:2}},
+    {text:"前排扛伤、开团的坦克", bonus:{survive:2,team:2}},
+    {text:"指挥节奏、统筹全局的大脑", bonus:{reason:2,team:2}},
+    {text:"带线牵制、独自拉扯的自由人", bonus:{freedom:2,skill:2}}
+  ]},
+  {q:"哪种评价最让你开心？", options:[
+    {text:"操作真秀，太丝滑了", bonus:{skill:2,output:2}},
+    {text:"有你在就很稳", bonus:{survive:2,team:2}},
+    {text:"思路清晰，指挥到位", bonus:{reason:2,team:2}},
+    {text:"打法随性，很有个人风格", bonus:{freedom:2,skill:2}}
+  ]},
+  {q:"游戏里遇到矛盾，你倾向于？", options:[
+    {text:"冷静沟通，把问题说开", bonus:{reason:2,team:2}},
+    {text:"不掺杂情绪，用胜负说话", bonus:{reason:2,output:2}},
+    {text:"帮自己队友说话", bonus:{team:2,freedom:2}},
+    {text:"直接屏蔽，自己玩自己的", bonus:{freedom:2,reason:2}}
+  ]},
+  {q:"一局游戏里，你最在意什么？", options:[
+    {text:"自己的操作和数据", bonus:{skill:2,output:2}},
+    {text:"团队能不能赢", bonus:{team:2,output:2}},
+    {text:"自己活得久不死", bonus:{survive:2,reason:2}},
+    {text:"玩得尽兴、不被束缚", bonus:{freedom:2,survive:2}}
+  ]},
+  {q:"选英雄时，你更想选？", options:[
+    {text:"爆发高、秒人的刺客法师", bonus:{output:2,skill:2}},
+    {text:"能扛、有控制的坦克", bonus:{survive:2,team:2}},
+    {text:"有战术深度、吃脑子的英雄", bonus:{reason:2,skill:2}},
+    {text:"机制灵活、机动性强的英雄", bonus:{freedom:2,skill:2}}
+  ]},
+  {q:"劣势守高地时，你会？", options:[
+    {text:"找机会蹲伏，偷掉对面关键人", bonus:{skill:2,output:2}},
+    {text:"守住塔下，保护后排清线", bonus:{survive:2,team:2}},
+    {text:"指挥队友收缩阵型，等待机会", bonus:{reason:2,team:2}},
+    {text:"出去带线牵制，分散对面压力", bonus:{freedom:2,survive:2}}
+  ]},
+  {q:"你觉得自己打游戏最大的优势是？", options:[
+    {text:"反应快，操作细腻", bonus:{skill:2,output:2}},
+    {text:"心态稳，不容易崩", bonus:{survive:2,reason:2}},
+    {text:"懂得配合，愿意为团队牺牲", bonus:{team:2,survive:2}},
+    {text:"脑洞大，不按常理出牌", bonus:{freedom:2,skill:2}}
+  ]},
+  {q:"面对主宰这类资源，你会？", options:[
+    {text:"主动找机会抢下资源", bonus:{output:2,freedom:2}},
+    {text:"先保证团队状态再开打", bonus:{team:2,survive:2}},
+    {text:"算好视野和血量，稳妥拿下", bonus:{reason:2,skill:2}},
+    {text:"不纠结资源，自己节奏优先", bonus:{freedom:2,reason:2}}
+  ]},
+  {q:"你更喜欢的对线风格？", options:[
+    {text:"压制对手，把他压出经验区", bonus:{output:2,skill:2}},
+    {text:"平稳发育，互不干扰", bonus:{survive:2,reason:2}},
+    {text:"呼叫打野来抓，建立优势", bonus:{team:2,skill:2}},
+    {text:"频繁换线游走，让对手猜不透", bonus:{freedom:2,output:2}}
+  ]},
+  {q:"打完一局，你复盘的重点是？", options:[
+    {text:"自己的操作失误在哪", bonus:{skill:2,reason:2}},
+    {text:"团队配合哪里可以更好", bonus:{team:2,reason:2}},
+    {text:"自己有没有提前预判危险", bonus:{survive:2,reason:2}},
+    {text:"哪波打法最放飞自我", bonus:{freedom:2,output:2}}
+  ]},
+  {q:"队友配合不好时，你会？", options:[
+    {text:"主动补位，把缺的位置填上", bonus:{team:2,survive:2}},
+    {text:"调整沟通方式，重新拉节奏", bonus:{reason:2,team:2}},
+    {text:"靠自己把局面打回来", bonus:{output:2,skill:2}},
+    {text:"随缘游戏，输赢看淡", bonus:{freedom:2,survive:2}}
+  ]},
+  {q:"用一个词形容你的游戏风格？", options:[
+    {text:"凌厉", bonus:{output:2,skill:2}},
+    {text:"坚韧", bonus:{survive:2,team:2}},
+    {text:"缜密", bonus:{reason:2,skill:2}},
+    {text:"随性", bonus:{freedom:2,skill:2}}
+  ]}
+];
+
+/* ============ 状态与逻辑 ============ */
+let current = 0;
+let answers = [];
+let playerVec = {};
+
+const $ = id => document.getElementById(id);
+
+function resetVec(){
+  playerVec = {};
+  ATTR.forEach(a=>playerVec[a]=0);
+}
+
+function startQuiz(){
+  resetVec();
+  answers = [];
+  current = 0;
+  showScreen("quizScreen");
+  renderQuestion();
+}
+
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  $(id).classList.add("active");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function renderQuestion(){
+  const total = QUESTIONS.length;
+  const item = QUESTIONS[current];
+
+  $("progressFill").style.width = (current / total * 100) + "%";
+  $("progressNum").textContent = (current+1) + " / " + total;
+  $("backBtn").disabled = current === 0;
+
+  const letters = ["A","B","C","D"];
+  const card = $("qCard");
+  card.style.animation = "none";
+  void card.offsetWidth;
+  card.style.animation = "fadeUp .35s ease both";
+
+  card.innerHTML =
+    '<div class="q-index">Question ' + (current+1) + '</div>' +
+    '<div class="q-title">' + item.q + '</div>' +
+    '<div class="options">' +
+      item.options.map((o,i)=>{
+        const selected = answers[current] === i ? " selected" : "";
+        return '<button class="opt'+selected+'" data-i="'+i+'">' +
+          '<span class="tag">'+letters[i]+'</span><span>'+o.text+'</span></button>';
+      }).join("") +
+    '</div>';
+
+  card.querySelectorAll(".opt").forEach(btn=>{
+    btn.addEventListener("click",()=>chooseOption(parseInt(btn.dataset.i), btn));
+  });
+}
+
+function recalc(){
+  resetVec();
+  answers.forEach((optIdx, qIdx)=>{
+    if(optIdx === undefined) return;
+    const b = QUESTIONS[qIdx].options[optIdx].bonus;
+    ATTR.forEach(a=>{ if(b[a]) playerVec[a] += b[a]; });
+  });
+}
+
+function chooseOption(i, btn){
+  answers[current] = i;
+  recalc();
+
+  btn.classList.add("selected");
+  document.querySelectorAll(".opt").forEach(b=>b.style.pointerEvents="none");
+
+  setTimeout(()=>{
+    current++;
+    if(current < QUESTIONS.length) renderQuestion();
+    else finish();
+  }, 280);
+}
+
+function goBack(){
+  if(current <= 0) return;
+  current--;
+  answers.length = current + 1;
+  recalc();
+  renderQuestion();
+}
+
+/* 向量归一化（按比例）后计算欧氏距离 */
+function normalize(vec){
+  const sum = vec.reduce((a,b)=>a+b,0) || 1;
+  return vec.map(x=>x/sum);
+}
+function euclidean(a,b){
+  return Math.sqrt(a.reduce((s,x,i)=>s+(x-b[i])*(x-b[i]),0));
+}
+
+function finish(){
+  $("progressFill").style.width = "100%";
+  const pVec = ATTR.map(a=>playerVec[a]);
+  const pNorm = normalize(pVec);
+
+  const scored = HEROES.map((h,idx)=>{
+    const hNorm = normalize(h.vec);
+    return {h, idx, d: euclidean(pNorm, hNorm)};
+  });
+  // 距离升序；并列按英雄列表先后顺序
+  scored.sort((x,y)=> x.d - y.d || x.idx - y.idx);
+
+  renderResult(scored[0].h, scored[1].h);
+  showScreen("resultScreen");
+}
+
+function renderResult(top, hidden){
+  const glow = ROLE_COLOR[top.role] || "#6366f1";
+  const stage = $("heroStage");
+  stage.style.setProperty("--hero-glow", glow);
+  $("heroHalo").style.background = "radial-gradient(circle,"+glow+" 0%,transparent 65%)";
+
+  /* 头像读取英雄数据里的 avatar 属性 */
+  $("heroAvatar").src = top.avatar;
+  $("rName").textContent = top.name;
+  $("rRole").textContent = top.role + " · " + top.tag;
+  $("rTag").textContent = "专属定位：" + top.tag;
+  $("rDesc").textContent = top.desc;
+  $("rQuote").textContent = "「" + top.quote + "」";
+  $("rPartner").textContent = top.partner;
+
+  $("hName").innerHTML = hidden.name + "<span>"+hidden.role+"</span>";
+  $("hDesc").textContent = hidden.desc;
+}
+
+function restart(){
+  current = 0; answers = []; resetVec();
+  showScreen("startScreen");
+}
+
+/* ============ 生成漂浮光斑与云朵 ============ */
+(function makeBlobs(){
+  const field = $("blobField");
+  const colors = ["rgba(147,197,253,.5)","rgba(196,181,253,.5)","rgba(249,168,212,.45)"];
+  for(let i=0;i<8;i++){
+    const b = document.createElement("div");
+    b.className = "blob";
+    const size = 80 + Math.random()*120;
+    b.style.width = size+"px";
+    b.style.height = size+"px";
+    b.style.left = Math.random()*90+"%";
+    b.style.top = Math.random()*90+"%";
+    b.style.background = colors[i%colors.length];
+    b.style.setProperty("--dur",(7+Math.random()*6)+"s");
+    b.style.setProperty("--delay",(-Math.random()*5)+"s");
+    field.appendChild(b);
+  }
+  for(let i=0;i<4;i++){
+    const c = document.createElement("div");
+    c.className = "cloud";
+    c.style.width = 120+Math.random()*80+"px";
+    c.style.height = 30+Math.random()*16+"px";
+    c.style.top = (8+i*22)+"%";
+    c.style.setProperty("--dur",(14+Math.random()*10)+"s");
+    c.style.setProperty("--delay",(-Math.random()*14)+"s");
+    field.appendChild(c);
+  }
+})();
+</script>
+</body>
+</html>
